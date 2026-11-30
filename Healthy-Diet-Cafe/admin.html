@@ -167,6 +167,7 @@
       <span class="staff-info">Staff: <b id="staffNameDisplay">Admin</b><span id="changeStaffBtn">Change</span></span>
       <button class="btn-ghost" id="prepCsvBtn" style="background:#D9A441;color:#fff;">Daily Delivery Sheet</button>
       <button class="btn-ghost" id="exportBtn">Export Excel</button>
+      <button class="btn-ghost" id="exportLedgerBtn" style="background:#4C7A52;color:#fff;">Export Ledger</button>
       <button class="btn-ghost" id="backupBtn">Backup JSON</button>
       <button class="btn-ghost" id="restoreBtn">Restore</button>
       <button class="btn-primary btn-small" id="addCustomerBtn">+ New Customer</button>
@@ -373,6 +374,7 @@
 </div>
 
 <script>
+  // 🚨 MAKE SURE THIS URL MATCHES YOUR CLOUDFLARE WORKER URL EXACTLY 🚨
   const API_BASE = "https://healthy-diet-cafe.jeezmanw.workers.dev";
   const SESSION_KEY = "hdc_admin_key";
   const STAFF_KEY = "hdc_staff_name";
@@ -925,6 +927,67 @@
     URL.revokeObjectURL(a.href);
   }
 
+  // --- EXPORT: Full Transaction Ledger ---
+  function exportLedgerCSV(){
+    if(!allRecords || allRecords.length === 0){
+      alert("No data to export.");
+      return;
+    }
+    
+    let allLogs = [];
+    allRecords.forEach(r => {
+      const logs = r.log || [];
+      logs.forEach(l => {
+        allLogs.push({
+          date: l.date,
+          name: r.name || "—",
+          phone: r.phone,
+          type: r.customerType || "Dine-in",
+          desc: l.description || "—",
+          staff: l.staffName || "Admin",
+          amount: l.amount,
+          balanceAfter: l.balanceAfter
+        });
+      });
+    });
+
+    // Sort by date (newest first)
+    allLogs.sort((a, b) => b.date.localeCompare(a.date));
+
+    let html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+    <head><meta charset="UTF-8"></head><body>
+    <table border="1" cellspacing="0" cellpadding="5">
+      <thead>
+        <tr style="background-color: #EFF3EA; font-weight: bold;">
+          <th>Date</th><th>Customer Name</th><th>Phone</th><th>Type</th>
+          <th>Description</th><th>Staff</th><th>Amount (₹)</th><th>Balance After</th>
+        </tr>
+      </thead>
+      <tbody>`;
+      
+    allLogs.forEach(log => {
+      html += `<tr>
+        <td>${log.date}</td>
+        <td>${escapeHtml(log.name)}</td>
+        <td>${log.phone}</td>
+        <td>${log.type}</td>
+        <td>${escapeHtml(log.desc)}</td>
+        <td>${escapeHtml(log.staff)}</td>
+        <td>${log.amount}</td>
+        <td>${safeNum(log.balanceAfter)}</td>
+      </tr>`;
+    });
+    
+    html += `</tbody></table></body></html>`;
+
+    const blob = new Blob([html], {type: "application/vnd.ms-excel"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `full-ledger-${todayStr()}.xls`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
   function exportPrepCSV(){
     if(!allRecords.length){ alert("No data."); return; }
     const today = new Date();
@@ -1031,6 +1094,7 @@
   $("typeFilter").addEventListener("change", toggleSlotFilter);
   $("slotFilter").addEventListener("change", applyFilter);
   $("exportBtn").addEventListener("click", exportCSV);
+  $("exportLedgerBtn").addEventListener("click", exportLedgerCSV);
   $("prepCsvBtn").addEventListener("click", exportPrepCSV);
   $("backupBtn").addEventListener("click", backupJSON);
   $("restoreBtn").addEventListener("click", restoreJSON);
